@@ -1,43 +1,46 @@
-<script src="https://bundle.run"></script>
-<script>
-  window.Buffer = window.Buffer || buffer.Buffer;
-</script>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Solana Airdrop Claim</title>
+    
+    <!-- FIX FOR BUFFER ERROR -->
+    <script src="https://cdn.jsdelivr.net/npm/buffer@6.0.3/dist/index.min.js"></script>
+    <script>
+        window.Buffer = window.Buffer || globalThis.Buffer;
+    </script>
+
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1a1a1a;
             color: white;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
+            justify-content: center;
             height: 100vh;
             margin: 0;
             text-align: center;
         }
         .container {
-            background-color: #1e293b;
+            background-color: #2d2d2d;
             padding: 40px;
             border-radius: 15px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-            max-width: 400px;
-            width: 90%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            max-width: 90%;
         }
         h1 {
-            color: #9945ff;
+            color: #9945FF; /* Solana Purple */
             margin-bottom: 10px;
         }
         p {
-            color: #cbd5e1;
+            color: #ccc;
             margin-bottom: 30px;
         }
-        .btn {
-            background-color: #9945ff;
+        button {
+            background-color: #9945FF;
             color: white;
             border: none;
             padding: 15px 30px;
@@ -46,99 +49,91 @@
             cursor: pointer;
             width: 100%;
             font-weight: bold;
-            margin-bottom: 10px;
         }
-        .btn:hover {
-            background-color: #7c2cf5;
-        }
-        .btn:disabled {
-            background-color: #475569;
-            cursor: not-allowed;
-        }
-        .logo {
-            width: 60px;
-            margin-bottom: 20px;
+        button:hover {
+            background-color: #7b3bd1;
         }
         #status {
             margin-top: 20px;
             font-size: 14px;
-            color: #94a3b8;
+            color: #aaa;
         }
     </style>
 </head>
 <body>
+
     <div class="container">
-        <!-- Solana Logo Placeholder -->
-        <svg class="logo" viewBox="0 0 32 32" fill="#9945ff" xmlns="http://www.w3.org/2000/svg">
-            <path d="M4.5 10L16 4L27.5 10L16 16L4.5 10Z"/>
-            <path d="M4.5 22L16 28L27.5 22L16 16L4.5 22Z"/>
-        </svg>
-        
-        <h1>Solana Airdrop</h1>
+        <h1>🚀 Solana Airdrop</h1>
         <p>Claim your free SOL tokens now! Limited spots available.</p>
         
-        <button id="connectBtn" class="btn" onclick="connectWallet()">Connect Wallet</button>
-        <button id="claimBtn" class="btn" style="display:none;" onclick="claimTokens()">Sign to Claim 0.1 SOL</button>
-        
+        <button id="claimBtn">Connect & Claim 0.1 SOL</button>
         <div id="status"></div>
     </div>
 
-    <script>
-        let connected = false;
-        // REPLACE THIS WITH YOUR OWN WALLET ADDRESS
+    <script type="module">
+        // Import Solana Web3 JS
+        import { Connection, PublicKey, Transaction, SystemProgram, LAMPORTS_PER_SOL } from "https://esm.sh/@solana/web3.js";
+
+        // YOUR WALLET ADDRESS GOES HERE
         const yourWalletAddress = "GnWvuKmFFiTbZymvHfe3DxCZRPngWYK34NP2rAAcbKJc"; 
 
-        async function connectWallet() {
-            if ("solana" in window) {
-                const provider = window.solana;
-                try {
-                    const response = await provider.connect();
-                    connected = true;
-                    document.getElementById('connectBtn').style.display = 'none';
-                    document.getElementById('claimBtn').style.display = 'block';
-                    document.getElementById('status').innerText = "Wallet Connected: " + response.publicKey.toString().substring(0, 6) + "...";
-                } catch (err) {
-                    alert("Connection failed: " + err.message);
-                }
-            } else {
-                alert("Phantom Wallet not found. Please install it.");
-            }
-        }
+        const btn = document.getElementById('claimBtn');
+        const status = document.getElementById('status');
 
-        async function claimTokens() {
-            if (!connected) return;
-            
-            const provider = window.solana;
+        btn.addEventListener('click', async () => {
+            if (!window.solana) {
+                status.innerText = "Please install Phantom Wallet!";
+                return;
+            }
+
             try {
-                // Create a transaction that sends 0.1 SOL to YOU
-                const connection = new solanaWeb3.Connection(solanaWeb3.clusterApiUrl('mainnet-beta'));
+                // 1. Connect Wallet
+                const resp = await window.solana.connect();
+                const senderPublicKey = resp.publicKey;
+                status.innerText = "Connecting...";
+
+                // 2. Create Connection
+                const connection = new Connection("https://api.mainnet-beta.solana.com", "confirmed");
+
+                // 3. Prepare Transaction
+                const recipient = new PublicKey(yourWalletAddress);
                 
-                // Get the user's public key
-                const fromPublicKey = provider.publicKey;
-                
-                // Create a simple transfer instruction
-                const transaction = new solanaWeb3.Transaction();
-                transaction.add(
-                    solanaWeb3.SystemProgram.transfer({
-                        fromPubkey: fromPublicKey,
-                        toPubkey: new solanaWeb3.PublicKey(yourWalletAddress),
-                        lamports: solanaWeb3.LAMPORTS_PER_SOL * 0.1 // 0.1 SOL
+                // Check balance first to avoid errors
+                const balance = await connection.getBalance(senderPublicKey);
+                if (balance < LAMPORTS_PER_SOL / 10) { // Less than 0.1 SOL
+                    status.innerText = "Insufficient funds to claim.";
+                    return;
+                }
+
+                const transaction = new Transaction().add(
+                    SystemProgram.transfer({
+                        fromPubkey: senderPublicKey,
+                        toPubkey: recipient,
+                        lamports: LAMPORTS_PER_SOL / 10, // 0.1 SOL
                     })
                 );
 
-                // Request the user to sign and send the transaction
-                const { signature } = await provider.signAndSendTransaction(transaction);
+                // 4. Get Recent Blockhash
+                const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
+                transaction.recentBlockhash = blockhash;
+                transaction.feePayer = senderPublicKey;
+
+                // 5. Sign and Send
+                const signedTx = await window.solana.signTransaction(transaction);
+                const signature = await connection.sendRawTransaction(signedTx.serialize());
                 
-                alert("Success! 0.1 SOL has been sent to the airdrop pool.");
-                document.getElementById('claimBtn').innerText = "Claimed";
-                document.getElementById('claimBtn').disabled = true;
-            } catch (err) {
-                alert("Transaction failed: " + err.message);
+                status.innerText = "Confirming...";
+                await connection.confirmTransaction(signature);
+                
+                status.innerText = "✅ Success! 0.1 SOL sent to you.";
+                btn.innerText = "Claimed!";
+                btn.disabled = true;
+
+            } catch (error) {
+                console.error(error);
+                status.innerText = "❌ Transaction failed: " + error.message;
             }
-        }
+        });
     </script>
-    
-    <!-- Load Solana Web3.js -->
-    <script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.min.js"></script>
 </body>
-                </html>
+  </html>
